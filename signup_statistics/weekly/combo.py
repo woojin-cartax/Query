@@ -10,10 +10,10 @@ for f in ("Regular", "SemiBold", "Bold"):
     fm.fontManager.addfont(f"{FD}/Pretendard-{f}.otf")
 plt.rcParams["font.family"] = "Pretendard"
 
-W = ["10/01", "10/08", "10/15", "10/22", "10/29", "11/05", "11/12", "11/19"]
-T = [1541, 1326, 1383, 1367, 1402, 1157, 1221, 1183]
-S = [27, 25, 41, 39, 32, 33, 63, 35]
-NOTE = "유입: 주간보고 기록 · 가입: BigQuery 스냅샷, 정책 v4로 재집계(11/19 주는 11/25 스냅샷 잠정치) · 두 축 모두 0부터"
+W = ["10/08", "10/15", "10/22", "10/29", "11/05", "11/12", "11/19", "11/26"]
+T = [1326, 1383, 1367, 1402, 1157, 1221, 1183, 2566]
+S = [25, 41, 39, 32, 33, 63, 36, 36]
+NOTE = "유입: 주간보고 기록 · 가입: BigQuery 스냅샷, 정책 v4로 재집계(11/26 주는 12/02 스냅샷 잠정치) · 두 축 모두 0부터"
 out = sys.argv[1]
 
 BAR, BAR_HI, LINE, INK, MUTED, GRID, BG = "#9fc5f4", "#2b7bd8", "#e8643a", "#111111", "#555555", "#e6e6e6", "#fbfbfa"
@@ -21,7 +21,7 @@ fig, ax = plt.subplots(figsize=(11, 5), dpi=200)
 fig.patch.set_facecolor(BG); ax.set_facecolor(BG)
 x = range(len(W))
 ax.bar(x, T, width=0.6, color=[BAR] * (len(W) - 1) + [BAR_HI], zorder=2, label="홈페이지 유입 (좌)")
-ax.set_ylim(0, 2000); ax.set_yticks(range(0, 2001, 250))
+ax.set_ylim(0, 3000); ax.set_yticks(range(0, 3001, 500))
 ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{int(v):,}"))
 ax.grid(axis="y", color=GRID, zorder=0); ax.set_axisbelow(True)
 for i, v in enumerate(T):
