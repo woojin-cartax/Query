@@ -113,18 +113,24 @@ for q in sorted(stat, key=lambda q: q["d"]):
         up[wk(d)][1] += -int(q["dv"])
 
 # ---- CRM-PAYMENT export 가 덮는 주는 CRM 이 원천 (crm_payments.py 참고)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import crm_payments as cp
+sig = {c: D(r["s"][:10]) for c, r in by_code.items()}
+in90 = lambda c, d: c in sig and (d - sig[c]).days + 1 <= 90
 crm_weeks = set()
 if crm_paths:
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import crm_payments as cp
     days, crm = cp.load(crm_paths, test_codes); crm_weeks = cp.covered_weeks(days, wk)
-    sig = {c: D(r["s"][:10]) for c, r in by_code.items()}
     paid_all = cp.override(paid_all, crm, crm_weeks, wk, lambda c, d: c in sig)
-    paid90 = cp.override(paid90, crm, crm_weeks, wk, lambda c, d: c in sig and (d - sig[c]).days + 1 <= 90)
+    paid90 = cp.override(paid90, crm, crm_weeks, wk, in90)
+# ---- 네이버웍스형 즉시 플러스도 결제로 센다 (2026-12-01 결정, 월간 view_new_payment 와 같은 목록)
+wp = cp.load_w_plus(w)
+nw90 = {c: v for c, v in wp.items() if in90(c, v[0])}   # 「이 중 네이버웍스형」 컬럼용
+paid_all = cp.add_w_plus(paid_all, wp, lambda c, d: c in sig)
+paid90 = cp.add_w_plus(paid90, wp, in90)
 STAT_W = dt.date(2026, 9, 17); R90_W = dt.date(2026, 1, 29)
 with open(out, "w", encoding="utf-8-sig", newline="") as f:
     wr = csv.writer(f)
     wr.writerow(["주_시작(목)", "주_끝(수)", "신규가입_기업수", "신규가입_차량수",
-                 "신규결제_90일내계정_기업수", "신규결제_90일내계정_차량수", "네이버웍스형_즉시플러스_기업수",
+                 "신규결제_90일내계정_기업수", "신규결제_90일내계정_차량수", "네이버웍스형_즉시플러스_기업수(결제에_포함)",
                  "신규결제_전계정_기업수", "신규결제_전계정_차량수",
                  "업셀_증가_기업수", "업셀_증가_차량", "감소_차량", "비고"])
     for W in WEEKS:

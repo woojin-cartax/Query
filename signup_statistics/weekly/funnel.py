@@ -92,12 +92,15 @@ for c, h in hist.items():
         pp = pa
 
 # ---- CRM-PAYMENT export 가 덮는 주는 CRM 이 원천 (crm_payments.py 참고)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import crm_payments as cp
+sig = {c: D(r["s"][:10]) for c, r in by_code.items()}
+in90 = lambda c, d: c in sig and (d - sig[c]).days + 1 <= 90
 crm_weeks = set()
 if crm_paths:
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import crm_payments as cp
     days, crm = cp.load(crm_paths, test_codes); crm_weeks = cp.covered_weeks(days, wk)
-    sig = {c: D(r["s"][:10]) for c, r in by_code.items()}
-    paid = cp.override(paid, crm, crm_weeks, wk, lambda c, d: c in sig and (d - sig[c]).days + 1 <= 90)
+    paid = cp.override(paid, crm, crm_weeks, wk, in90)
+# 네이버웍스형 즉시 플러스도 결제로 센다 (2026-12-01 결정, 월간 view_new_payment 와 같은 목록)
+paid = cp.add_w_plus(paid, cp.load_w_plus(w), in90)
 
 # ---- 1) 주간 퍼널
 with open(f"{out_dir}/weekly_funnel_12w.csv", "w", encoding="utf-8-sig", newline="") as f:

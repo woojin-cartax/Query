@@ -14,6 +14,7 @@ CX 주간보고(목~수)에 넘기는 CSV 를 만드는 스크립트. 2026-10-29
 | `detail.py <list.csv> <snapshot>` | 재가입·중복 상세(이전 계정 · 누적 운행 · 경과일), 노션 표용 |
 | `crm_payments.py` | CRM-PAYMENT export 로더. ytd·funnel 에 export 를 넘기면 그 주 결제는 CRM 이 원천 |
 | `new_payments.sql` | 스냅샷 기준 무료→유료 전환 목록. **CRM export 없을 때만 참고** — 오탐·누락 있음 |
+| `payment_list.py <week_start> <snapshot> <out.csv> [list.csv ...] -- <CRM-PAYMENT.csv ...>` | CX 주간 신규결제 목록 `payment_<주>.csv`. export 여러 개를 합쳐 주를 덮는다 |
 | `combo.py <out.png>` | 노션용 8주 유입·가입 차트 (값은 파일 안 상수) |
 
 ## 매주 바꾸는 상수
@@ -40,3 +41,13 @@ CX 주간보고(목~수)에 넘기는 CSV 를 만드는 스크립트. 2026-10-29
 export 에 행이 있는 주(목~수)는 통째로 CRM 기준으로 바뀐다. 제외 규칙은 `crm_payments.py` 머리말:
 상태≠Complete · 신규≠Y · 결제수단 FREE 또는 0원 · 회사명 `테스트`(테스트·교육 계정) · 테스트 코드.
 90일내 계정 집계는 가입일 포함 90일 안의 결제만 센다.
+
+## 2026-12-01 — 월간 정의에 맞춤
+
+월간 `../12_view_new_payment.sql` 과 주간이 같은 회사를 세도록 맞췄다.
+
+- CRM 제외 규칙 추가: 서비스 OIL · 전액환불 · 테스트 키워드(`영티포|카택스|…`, 12 와 같은 목록).
+- 네이버웍스형 즉시 플러스(W…)를 **결제로 센다**. 목록은 `view_new_payment` 의 `source='w_plus'`
+  행을 그대로 읽는다(`crm_payments.load_w_plus`) — 판정 규칙은 12 한 곳에만 있다.
+  ytd 의 `네이버웍스형_즉시플러스_기업수(결제에_포함)` 는 「이 중 W」 내역 컬럼이 됐다(옛 이름은 `…_기업수`, 결제와 별도였음).
+- 그래서 지난 CSV 와 diff 하면 W 계정이 있는 주의 신규결제가 늘어난다(예: 11/19주 W999).

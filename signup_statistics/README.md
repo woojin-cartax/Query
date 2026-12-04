@@ -70,6 +70,10 @@ PC/모바일 구분(원천 `joinType`: pc · mobile · ios · and)은 **두 피�
 | `91_signup_trend.sql` | BigQuery | **조회용.** 신규 가입 회사 주별·월별(정책 v3, SQL 만). 중복은 가입 시점 기준 |
 | `92_weekly_signup.py` | 로컬 실행 | **조회용.** 주간 보고 숫자(정책 v4) — 스냅샷 + 관리자 export. 판정 요청을 출력한다 |
 | `company_match_decisions.csv` | — | 같은 회사 판정 요청 · 답변 기록. `92` 가 읽는다 |
+| `10_crm_payment_table.sql` | BigQuery | `raw_crm_payment` — CRM 결제 export 원본. `IF NOT EXISTS`, DROP 없음 |
+| `11_crm_payment_load.sh` | 로컬 실행 | export 1개를 MERGE 적재(멱등). 매월 1일 |
+| `12_view_new_payment.sql` | BigQuery | `view_new_payment` — 회사별 생애 첫 결제 1행. 출처 crm / w_plus / snapshot |
+| `13_view_monthly_summary.sql` | BigQuery | `view_monthly_summary` — 월간 가입 · 신규결제. 90일 08 을 대체, 컬럼 이름 같음 |
 
 ## 적재 방식
 
@@ -243,6 +247,27 @@ CX 주간 리포트의 「회원 가입」. 주는 **목요일 ~ 수요일**. �
 판정한 쌍은 다시 묻지 않는다. **아이디·회사명 원문은 적지 않는다** — 계정 코드와, 무엇이
 같고 달랐는지(`corp_no` · `company_name` · `login_id` · 이전 계정 가입 시기 · 활동)만 적는다.
 판정 요청은 대화로 먼저 묻고, 답을 받으면 한 줄 추가하고 커밋한다.
+
+## 월별 신규결제 — CRM 이 원천 (2026-12-01)
+
+월간 리포트 「결제 기업」 = **그 달에 생애 첫 결제를 한 회사 수.** 가입월과 무관하다.
+예전 `signup_90days` 08 은 「그 달 가입 + 월말 유료」를 셌다. 다음 달 결제와 90일 밖 결제가
+빠져 2026-01~11 합계가 268 대 634 였다(CRM). 11월만 보면 11 대 30.
+
+| 기간 | 출처 | 비고 |
+|---|---|---|
+| 마감된 달 | `raw_crm_payment` | export_date 가 속한 달의 전달까지 |
+| 진행 중인 달 | 스냅샷 첫 유료 관측일 | 잠정. 재결제를 못 걸러 월 2~8곳 많다(10월 46 대 39, 11월 32 대 30) |
+| 네이버웍스 W… | 스냅샷 | 가입 즉시 계좌 · 플러스 · 1개월. CRM 에 없다. **유료로 센다**(사용자 결정) |
+
+CRM 제외 규칙: 상태 ≠ Complete · 신규 ≠ Y · 서비스 OIL · FREE(체험 연장 — 베스핀 B1054,
+에스앤씨세인 T1411) · 0원(AJ네트웍스 P799·A1028, 성민주유소 W917 — 사용자 확인) · 전액환불
+(D1499·D1457) · 테스트 키워드. 부분환불은 첫 결제로 센다.
+
+**운영:** 매월 1일 CRM-PAYMENT 를 export → `_inbox/CRM-PAYMENT/` → `11_crm_payment_load.sh`.
+안 넣으면 지난달이 스냅샷 잠정치로 남는다(`paid_source = 'snapshot'`). BigQuery 만으로
+자동 집계되는 것은 가입 수와 잠정치까지다 — 결제 원천이 피드로 들어오기 전까지는
+월 1회 수동 적재가 필요하다(`cartax_source` 결제 테이블이 그 대안).
 
 ## 예약 쿼리 — 터미널로 만들었다
 
