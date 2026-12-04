@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>월간 가입·신규결제</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha384-bs/nf9FbdNouRbMiFcrcZfLXYPKiPaGVGplVbv7dLGECccEXDW+S3zjqSKR5ZEaD" crossorigin="anonymous"></script>
+<style>
+  :root {
+    --bg: #F1F3F7;
+    --surface: #FFFFFF;
+    --ink: #1A2130;
+    --ink-2: #4E586A;
+    --ink-3: #7C8596;
+    --line: #E2E6ED;
+    --band: rgba(51, 102, 214, 0.07);
+    --grid: #EDF0F4;
+    --s-all: #3366D6;      /* 가입 기업 전체 */
+    --s-paid: #D06A1C;     /* 결제 */
+    --up: #1F7A4D;
+    --down: #B3261E;
+    --chip: #FFF1E3;
+    --chip-ink: #8A4512;
+    --radius: 12px;
+    --font: 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+    --mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0F131A;
+      --surface: #161B24;
+      --ink: #E7EAF0;
+      --ink-2: #A9B1BF;
+      --ink-3: #7D8696;
+      --line: #262D3A;
+      --band: rgba(85, 132, 236, 0.12);
+      --grid: #212835;
+      --s-all: #5584EC;
+      --s-paid: #D97B2E;
+      --up: #5CC28D;
+      --down: #F2877F;
+      --chip: #3A2614;
+      --chip-ink: #F2B47A;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 400 14px/1.5 var(--font);
+    -webkit-font-smoothing: antialiased;
+  }
+  [hidden] { display: none !important; }
+  .main { display: flex; flex-direction: column; gap: 20px; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 28px 24px 48px; display: flex; flex-direction: column; gap: 20px; }
+
+  header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+  h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+  .sub { margin: 4px 0 0; color: var(--ink-2); font-size: 13px; }
+  .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  select, button {
+    font: 500 14px var(--font); color: var(--ink);
+    background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 12px; cursor: pointer;
+  }
+  select:focus-visible, button:focus-visible { outline: 2px solid var(--s-all); outline-offset: 2px; }
+  button:hover, select:hover { border-color: var(--ink-3); }
+  .fetched { color: var(--ink-3); font-size: 12px; }
+
+  .status { padding: 40px; text-align: center; color: var(--ink-2); background: var(--surface); border-radius: var(--radius); border: 1px solid var(--line); }
+  .status.error { color: var(--down); }
+
+  .cards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .card .label { color: var(--ink-2); font-size: 13px; font-weight: 500; }
+  .card .value { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .card .delta { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink-3); }
+  .card .delta.up { color: var(--up); }
+  .card .delta.down { color: var(--down); }
+  .card .cum { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-2); display: flex; justify-content: space-between; gap: 8px; }
+  .card .cum b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .card.paid .label::before, .card.all .label::before {
+    content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: 1px;
+  }
+  .card.all .label::before { background: var(--s-all); }
+  .card.paid .label::before { background: var(--s-paid); }
+
+  .chip { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--chip); color: var(--chip-ink); vertical-align: 2px; margin-left: 6px; }
+
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; min-width: 0; }
+  .panel h2 { margin: 0; font-size: 15px; font-weight: 600; }
+  .panel .note { margin: 2px 0 12px; color: var(--ink-3); font-size: 12px; }
+
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13px; }
+  th, td { padding: 7px 8px; text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { color: var(--ink-3); font-weight: 500; font-size: 12px; border-bottom: 1px solid var(--line); }
+  thead tr.group th { border-bottom: none; color: var(--ink-2); font-weight: 600; padding-bottom: 0; }
+  tbody td { border-bottom: 1px solid var(--line); }
+  tbody tr:last-child td { border-bottom: none; }
+  tr.total td { font-weight: 600; border-top: 1px solid var(--ink-3); }
+  td.sep, th.sep { border-left: 1px solid var(--line); }
+  .plan { font-family: var(--mono); font-size: 12px; }
+
+  .chart-box { position: relative; height: 260px; }
+
+  footer { color: var(--ink-3); font-size: 12px; line-height: 1.7; }
+  footer p { margin: 0; max-width: 90ch; }
+
+  @media (max-width: 1080px) { .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 760px) {
+    .wrap { padding: 20px 16px 40px; }
+    .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid2 { grid-template-columns: minmax(0, 1fr); }
+    .card .value { font-size: 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>월간 가입·신규결제</h1>
+      <p class="sub">중복·테스트·탈퇴 기업 제외 · 결제 = CRM 생애 첫 결제(가입월 무관)</p>
+    </div>
+    <div class="controls">
+      <label for="month" class="fetched">기준월</label>
+      <select id="month" disabled></select>
+      <button id="refresh" type="button">새로고침</button>
+      <span class="fetched" id="fetched"></span>
+    </div>
+  </header>
+
+  <div id="status" class="status">BigQuery에서 불러오는 중…</div>
+
+  <main id="main" class="main" hidden>
+    <section class="cards" id="cards"></section>
+
+    <section class="grid2">
+      <div class="panel">
+        <h2>신규결제 — 요금제별</h2>
+        <p class="note">그 달에 생애 첫 결제를 한 회사. 합계가 「신규결제 기업」과 같다.</p>
+        <div class="tbl-wrap"><table id="tbl-pay"></table></div>
+      </div>
+      <div class="panel">
+        <h2>가입 기업의 월말 요금제</h2>
+        <p class="note">그 달 가입한 회사가 월말에 어떤 요금제였나. 결제 여부가 아니다.</p>
+        <div class="tbl-wrap"><table id="tbl-cohort"></table></div>
+      </div>
+    </section>
+
+    <section class="grid2">
+      <div class="panel"><h2>가입 기업 · 신규결제 기업</h2><p class="note">막대를 누르면 그 달로 바뀐다.</p><div class="chart-box"><canvas id="c-count"></canvas></div></div>
+      <div class="panel"><h2>결제 전환율</h2><p class="note">신규결제 기업 ÷ 가입 기업. 분자와 분모가 다른 회사 집합이다.</p><div class="chart-box"><canvas id="c-rate"></canvas></div></div>
+      <div class="panel"><h2>라이선스</h2><p class="note">가입 기업 라이선스(무료·체험 기본 100 보정) vs 결제한 차량 수(CRM).</p><div class="chart-box"><canvas id="c-lic"></canvas></div></div>
+      <div class="panel"><h2>평균 라이선스 — 전체 vs 결제</h2><p class="note">두 선의 간격이 벌어지면 큰 회사가 결제로 넘어오는 중이다.</p><div class="chart-box"><canvas id="c-avg"></canvas></div></div>
+    </section>
+
+    <footer>
+      <p>점선·옅은 막대 = 아직 안 끝난 달. <span class="chip">잠정</span> = 결제가 CRM 마감 전이라 스냅샷으로 잠정 집계한 달(다음 달 1일 CRM 적재 후 확정).</p>
+      <p>출처: signup_statistics.view_monthly_summary · view_new_payment · signup_90days.view_signup_90days_monthly_by_plan. 30분 캐시.</p>
+    </footer>
+  </main>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var D = null;          // 서버 데이터
+  var sel = null;        // 선택한 달 'YYYY-MM'
+  var charts = {};
+  var PLAN_ORDER = ['premium', 'plus', 'free', 'trial'];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var css = function (name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); };
+  var nf = new Intl.NumberFormat('ko-KR');
+  var fmtInt = function (v) { return v == null || isNaN(v) ? '–' : nf.format(Math.round(v)); };
+  var fmtAvg = function (v) { return v == null || !isFinite(v) ? '–' : v.toFixed(2); };
+  var fmtPct = function (v) { return v == null || !isFinite(v) ? '–' : (v * 100).toFixed(1) + '%'; };
+  var div = function (a, b) { return b ? a / b : null; };
+  var monthLabel = function (m) { return Number(m.slice(5)) + '월'; };
+
+  var curMonth = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit' })
+    .format(new Date()).slice(0, 7);
+  var inProgress = function (m) { return m >= curMonth; };
+
+  function load(refresh) {
+    $('refresh').disabled = true;
+    google.script.run
+      .withSuccessHandler(function (json) {
+        D = JSON.parse(json);
+        $('refresh').disabled = false;
+        init();
+      })
+      .withFailureHandler(function (err) {
+        $('refresh').disabled = false;
+        var s = $('status');
+        s.hidden = false;
+        s.className = 'status error';
+        s.textContent = '불러오지 못했다: ' + (err && err.message ? err.message : err);
+      })
+      .getDashboardData(!!refresh);
+  }
+
+  function months() { return D.monthly.map(function (r) { return r.ref_month; }); }
+  function row(m) { return D.monthly.filter(function (r) { return r.ref_month === m; })[0]; }
+  function ytd(m) {
+    return D.monthly.filter(function (r) { return r.ref_month.slice(0, 4) === m.slice(0, 4) && r.ref_month <= m; });
+  }
+  function sum(rows, k) { return rows.reduce(function (a, r) { return a + (r[k] || 0); }, 0); }
+  function provisional(r) { return r && r.paid_source === 'snapshot'; }
+
+  function init() {
+    var ms = months();
+    if (!sel || ms.indexOf(sel) < 0) {
+      var closed = ms.filter(function (m) { return m < curMonth; });
+      sel = closed.length ? closed[closed.length - 1] : ms[ms.length - 1];
+    }
+    var s = $('month');
+    s.textContent = '';
+    ms.slice().reverse().forEach(function (m) {
+      var o = document.createElement('option');
+      o.value = m;
+      o.textContent = m.slice(0, 4) + '년 ' + monthLabel(m) + (inProgress(m) ? ' (진행 중)' : '');
+      s.appendChild(o);
+    });
+    s.value = sel;
+    s.disabled = false;
+
+    var t = new Date(D.fetchedAt);
+    $('fetched').textContent = '조회 ' + t.toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+    $('status').hidden = true;
+    $('main').hidden = false;
+    render();
+  }
+
+  function render() {
+    renderCards();
+    renderTables();
+    renderCharts();
+  }
+
+  /* ---------- 카드 ---------- */
+  function delta(cur, prev, kind) {
+    if (cur == null || prev == null || !isFinite(cur) || !isFinite(prev)) return { text: '전월 없음', cls: '' };
+    var d = cur - prev;
+    var text;
+    if (kind === 'pct') text = (d >= 0 ? '+' : '') + (d * 100).toFixed(1) + '%p';
+    else if (kind === 'avg') text = (d >= 0 ? '+' : '') + d.toFixed(2);
+    else text = (d >= 0 ? '+' : '') + nf.format(Math.round(d));
+    return { text: '전월 대비 ' + text, cls: d > 0 ? 'up' : d < 0 ? 'down' : '' };
+  }
+
+  function renderCards() {
+    var ms = months();
+    var r = row(sel);
+    var p = row(ms[ms.indexOf(sel) - 1]);
+    var y = ytd(sel);
+    var S = sum(y, 'signup_count'), L = sum(y, 'license_total'), P = sum(y, 'paid_count'), PL = sum(y, 'paid_license_total');
+    var range = sel.slice(0, 4) + '년 1–' + Number(sel.slice(5)) + '월';
+
+    var defs = [
+      { cls: 'all', label: '가입 기업', v: r.signup_count, pv: p && p.signup_count, f: fmtInt, k: 'int', cum: fmtInt(S) },
+      { cls: 'all', label: '라이선스', v: r.license_total, pv: p && p.license_total, f: fmtInt, k: 'int', cum: fmtInt(L) },
+      { cls: 'all', label: '평균 라이선스(전체)', v: div(r.license_total, r.signup_count), pv: p && div(p.license_total, p.signup_count), f: fmtAvg, k: 'avg', cum: fmtAvg(div(L, S)) },
+      { cls: 'paid', label: '신규결제 기업', v: r.paid_count, pv: p && p.paid_count, f: fmtInt, k: 'int', cum: fmtInt(P), prov: provisional(r) },
+      { cls: 'paid', label: '결제 전환율', v: div(r.paid_count, r.signup_count), pv: p && div(p.paid_count, p.signup_count), f: fmtPct, k: 'pct', cum: fmtPct(div(P, S)), prov: provisional(r) },
+      { cls: 'paid', label: '평균 라이선스(결제)', v: div(r.paid_license_total, r.paid_count), pv: p && div(p.paid_license_total, p.paid_count), f: fmtAvg, k: 'avg', cum: fmtAvg(div(PL, P)), prov: provisional(r) },
+    ];
+
+    var box = $('cards');
+    box.textContent = '';
+    defs.forEach(function (d) {
+      var c = document.createElement('div');
+      c.className = 'card ' + d.cls;
+      var lab = document.createElement('div'); lab.className = 'label'; lab.textContent = d.label;
+      if (d.prov) { var ch = document.createElement('span'); ch.className = 'chip'; ch.textContent = '잠정'; lab.appendChild(ch); }
+      var val = document.createElement('div'); val.className = 'value'; val.textContent = d.f(d.v);
+      var dl = delta(d.v, d.pv, d.k);
+      var de = document.createElement('div'); de.className = 'delta ' + dl.cls; de.textContent = dl.text;
+      var cu = document.createElement('div'); cu.className = 'cum';
+      var a = document.createElement('span'); a.textContent = range + ' 누적';
+      var b = document.createElement('b'); b.textContent = d.cum;
+      cu.appendChild(a); cu.appendChild(b);
+      c.appendChild(lab); c.appendChild(val); c.appendChild(de); c.appendChild(cu);
+      box.appendChild(c);
+    });
+  }
+
+  /* ---------- 표 ---------- */
+  function planRows(src, m, plans) {
+    var yms = ytd(m).map(function (r) { return r.ref_month; });
+    return plans.map(function (pl) {
+      var mm = src.filter(function (r) { return r.plan === pl && r.ref_month === m; });
+      var yy = src.filter(function (r) { return r.plan === pl && yms.indexOf(r.ref_month) >= 0; });
+      return {
+        plan: pl,
+        n: sum(mm, 'company_count'), l: sum(mm, 'license_total'),
+        cn: sum(yy, 'company_count'), cl: sum(yy, 'license_total'),
+      };
+    });
+  }
+
+  function buildTable(el, rows, firstHead) {
+    el.textContent = '';
+    var thead = document.createElement('thead');
+    var g = document.createElement('tr'); g.className = 'group';
+    [['', 1, ''], [monthLabel(sel), 3, 'sep'], [sel.slice(0, 4) + '년 1–' + Number(sel.slice(5)) + '월 누적', 3, 'sep']].forEach(function (h) {
+      var th = document.createElement('th'); th.colSpan = h[1]; th.textContent = h[0]; if (h[2]) th.className = h[2]; g.appendChild(th);
+    });
+    var hr = document.createElement('tr');
+    [firstHead, '기업', '라이선스', '평균', '기업', '라이선스', '평균'].forEach(function (h, i) {
+      var th = document.createElement('th'); th.textContent = h; if (i === 1 || i === 4) th.className = 'sep'; hr.appendChild(th);
+    });
+    thead.appendChild(g); thead.appendChild(hr);
+
+    var tb = document.createElement('tbody');
+    var tot = { plan: '합계', n: 0, l: 0, cn: 0, cl: 0 };
+    rows.forEach(function (r) { tot.n += r.n; tot.l += r.l; tot.cn += r.cn; tot.cl += r.cl; });
+    rows.concat([tot]).forEach(function (r, idx) {
+      var tr = document.createElement('tr');
+      if (idx === rows.length) tr.className = 'total';
+      var cells = [r.plan, fmtInt(r.n), fmtInt(r.l), fmtAvg(div(r.l, r.n)), fmtInt(r.cn), fmtInt(r.cl), fmtAvg(div(r.cl, r.cn))];
+      cells.forEach(function (v, i) {
+        var td = document.createElement('td');
+        td.textContent = v;
+        if (i === 0 && idx < rows.length) td.className = 'plan';
+        if (i === 1 || i === 4) td.className = 'sep';
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    el.appendChild(thead); el.appendChild(tb);
+  }
+
+  function renderTables() {
+    buildTable($('tbl-pay'), planRows(D.payPlan, sel, ['premium', 'plus']), '요금제');
+    var extra = D.cohortPlan
+      .map(function (r) { return r.plan; })
+      .filter(function (p, i, a) { return a.indexOf(p) === i && PLAN_ORDER.indexOf(p) < 0; });
+    buildTable($('tbl-cohort'), planRows(D.cohortPlan, sel, PLAN_ORDER.concat(extra)), '월말 요금제');
+  }
+
+  /* ---------- 차트 ---------- */
+  function alpha(hex, a) {
+    var h = hex.replace('#', '');
+    var n = parseInt(h, 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+
+  // 선택한 달 배경 띠 + 선택한 달 값만 라벨
+  var selPlugin = {
+    id: 'sel',
+    beforeDatasetsDraw: function (c) {
+      var i = months().indexOf(sel);
+      if (i < 0) return;
+      var x = c.scales.x, a = c.chartArea;
+      var w = (a.right - a.left) / months().length;
+      var cx = x.getPixelForValue(i);
+      c.ctx.save();
+      c.ctx.fillStyle = css('--band');
+      c.ctx.fillRect(cx - w / 2, a.top, w, a.bottom - a.top);
+      c.ctx.restore();
+    },
+    afterDatasetsDraw: function (c, args, opts) {
+      var i = months().indexOf(sel);
+      if (i < 0) return;
+      var ctx = c.ctx;
+      ctx.save();
+      ctx.font = '600 12px ' + css('--font');
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      c.data.datasets.forEach(function (ds, di) {
+        var meta = c.getDatasetMeta(di);
+        if (meta.hidden) return;
+        var el = meta.data[i];
+        var v = ds.data[i];
+        if (!el || v == null) return;
+        ctx.fillStyle = css('--ink');
+        ctx.fillText(opts.fmt(v), el.x, el.y - 6);
+      });
+      ctx.restore();
+    },
+  };
+
+  function baseOptions(yFmt) {
+    var ink3 = css('--ink-3'), grid = css('--grid'), font = css('--font');
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      interaction: { mode: 'index', intersect: false },
+      layout: { padding: { top: 18 } },
+      onClick: function (evt, els, chart) {
+        var i = Math.round(chart.scales.x.getValueForPixel(evt.x));
+        var ms = months();
+        if (i >= 0 && i < ms.length) { sel = ms[i]; $('month').value = sel; render(); }
+      },
+      plugins: {
+        legend: { position: 'top', align: 'start', labels: { color: css('--ink-2'), boxWidth: 10, boxHeight: 10, font: { family: font, size: 12 } } },
+        tooltip: {
+          callbacks: {
+            title: function (items) { var m = items[0].label; return m + (inProgress(m) ? ' (진행 중)' : provisional(row(m)) ? ' (결제 잠정)' : ''); },
+            label: function (it) { return ' ' + it.dataset.label + ': ' + yFmt(it.raw); },
+          },
+        },
+        sel: { fmt: yFmt },
+      },
+      scales: {
+        x: {
+          grid: { display: false },
+          ticks: { color: ink3, font: { family: font, size: 11 }, callback: function (v) { return monthLabel(months()[v]); } },
+          border: { color: css('--line') },
+        },
+        y: {
+          beginAtZero: true,
+          grid: { color: grid },
+          border: { display: false },
+          ticks: { color: ink3, font: { family: font, size: 11 }, callback: function (v) { return yFmt(v); }, maxTicksLimit: 6 },
+        },
+      },
+    };
+  }
+
+  function barDs(label, data, color) {
+    var ms = months();
+    return {
+      type: 'bar', label: label, data: data,
+      backgroundColor: ms.map(function (m) { return inProgress(m) ? alpha(color, 0.35) : color; }),
+      borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom',
+      maxBarThickness: 22, categoryPercentage: 0.7, barPercentage: 0.9,
+    };
+  }
+  function lineDs(label, data, color) {
+    var ms = months();
+    return {
+      type: 'line', label: label, data: data,
+      borderColor: color, backgroundColor: color, borderWidth: 2, tension: 0.25,
+      pointRadius: 3, pointHoverRadius: 5, pointBackgroundColor: css('--surface'), pointBorderWidth: 2,
+      segment: { borderDash: function (ctx) { return inProgress(ms[ctx.p1DataIndex]) ? [4, 4] : undefined; } },
+    };
+  }
+
+  function draw(id, datasets, yFmt) {
+    if (charts[id]) charts[id].destroy();
+    charts[id] = new Chart($(id), {
+      data: { labels: months(), datasets: datasets },
+      options: baseOptions(yFmt),
+      plugins: [selPlugin],
+    });
+  }
+
+  function renderCharts() {
+    var M = D.monthly, A = css('--s-all'), P = css('--s-paid');
+    var col = function (k) { return M.map(function (r) { return r[k]; }); };
+    var ratio = function (a, b) { return M.map(function (r) { return div(r[a], r[b]); }); };
+    var avgFmt = function (v) { return v == null ? '–' : (Number.isInteger(v) ? String(v) : v.toFixed(2)); };
+
+    draw('c-count', [barDs('가입 기업', col('signup_count'), A), barDs('신규결제 기업', col('paid_count'), P)], fmtInt);
+    draw('c-rate', [lineDs('결제 전환율', ratio('paid_count', 'signup_count'), P)], function (v) { return v == null ? '–' : Math.round(v * 1000) / 10 + '%'; });
+    draw('c-lic', [barDs('가입 기업 라이선스', col('license_total'), A), barDs('결제 라이선스(CRM)', col('paid_license_total'), P)], fmtInt);
+    draw('c-avg', [lineDs('평균 라이선스(전체)', ratio('license_total', 'signup_count'), A), lineDs('평균 라이선스(결제)', ratio('paid_license_total', 'paid_count'), P)], avgFmt);
+  }
+
+  $('month').addEventListener('change', function (e) { sel = e.target.value; render(); });
+  $('refresh').addEventListener('click', function () { load(true); });
+  if (window.matchMedia) {
+    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+    var rerender = function () { if (D) renderCharts(); };
+    if (mq.addEventListener) mq.addEventListener('change', rerender); else if (mq.addListener) mq.addListener(rerender);
+  }
+
+  load(false);
+})();
+</script>
+</body>
+</html>
