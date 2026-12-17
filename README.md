@@ -46,6 +46,7 @@ raw 행 수 431,416 → 616,973(하루 약 2.06만)으로 실제 적재를 확�
 
 | 9 | **월간 대시보드 Apps Script 배포** (2026-12-02) | `signup_statistics/dashboard/` 코드 완성, dry-run 통과. 배포는 사람이 한다 — 프로젝트 생성 · BigQuery OAuth 동의 · 웹앱 배포(도메인 한정). 절차는 그 폴더 README. 배포 후 실데이터로 카드 숫자가 `view_monthly_summary` 와 맞는지 확인하고 URL 기록. Looker 리포트(`28216909-…`)는 그때까지 유지, 이후 정리할지 결정 |
 | 10 | **11/26주 주간 확정 · 매월 CRM 적재** | 11/26주 가입은 12/02 스냅샷 잠정치(12/02 가입분 대부분 빠짐) — 12/09 스냅샷으로 확정 후 노션 「주간보고 - 트래픽」 토글 갱신. 결제 목록은 `weekly/payment_list.py`. 매월 1일 CRM-PAYMENT export 를 `11_crm_payment_load.sh` 로 적재(안 하면 지난달이 잠정치로 남는다) |
+| 11 | **예약쿼리 실행 계정을 서비스계정으로 이전** (2026-12-18 조회, 대기) | `update_daily` · `signup_statistics_daily` 둘 다 소유자 `jeycorp1308@gmail.com`(개인 계정, 프로젝트 owner), 실행 서비스계정 미지정 — 이 계정 권한이 빠지면 매일 적재 둘 다 멈춘다. 안: 전용 SA 생성(두 데이터셋 `dataEditor` + `jobUser` + GCS 버킷 `storage.objectViewer`) → 예약쿼리 실행 계정 지정 → 다음 날 23:00/23:30 성공 확인 → 로컬은 회사 계정 로그인(필요 시 impersonation) → 개인 Gmail owner 회수는 IAM 관리자와 협의. 키 파일은 쓰지 않는다(`policy/30_data.md`). 사용자가 「나중에 알려줘」 — 다음 주간집계 때 다시 꺼낸다 |
 ### 데이터가 들어오면 저절로 풀리는 것
 
 `cartax_source/README.md` 의 「확정되지 않은 것」에 모아 뒀다 — `purpose` 조인 키,
